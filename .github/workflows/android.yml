@@ -21,6 +21,8 @@ jobs:
           node --check training.js
           python3 -m py_compile android/build.py
       - uses: android-actions/setup-android@v3
+        with:
+          packages: ''
       - name: Install Android SDK
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - name: Build signed test APK
