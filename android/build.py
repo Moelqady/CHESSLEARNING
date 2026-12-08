@@ -28,19 +28,11 @@ with tempfile.TemporaryDirectory() as tmp:
     for name in ('chess.js','CHESS-LICENSE','STOCKFISH-LICENSE'):
         shutil.copy(root/'vendor'/name, web/'vendor'/name)
     shutil.copy(root/'data/LICENSE',web/'DATA-LICENSE')
-    # A blob worker carries its own WASM bytes and runs without network access.
-    engine = (root/'vendor/stockfish.js').read_text()
-    marker = 'var Module={wasmBinaryFile:WasmPath};'
-    assert engine.count(marker) == 1
-    wasm = base64.b64encode((root/'vendor/stockfish.wasm').read_bytes()).decode()
-    engine = engine.replace(marker,marker+'Module.wasmBinary=Uint8Array.from(atob("'+wasm+'"),c=>c.charCodeAt(0));')
-    (web/'engine.js').write_text('const naqlaWorker=URL.createObjectURL(new Blob(['+json.dumps(engine)+'],{type:"text/javascript"}));')
+    # Serve the worker and WASM from the same intercepted HTTPS origin.
+    for name in ('stockfish.js','stockfish.wasm'):
+        shutil.copy(root/'vendor'/name, web/'vendor'/name)
     app = (web/'app.js').read_text()
-    assert app.count("new Worker('vendor/stockfish.js')")==1
-    app = app.replace("new Worker('vendor/stockfish.js')","new Worker(naqlaWorker)")
     (web/'app.js').write_text('\n'.join(line for line in app.splitlines() if "navigator.serviceWorker.register(" not in line))
-    index = (web/'index.html').read_text()
-    (web/'index.html').write_text(index.replace('<script src="vendor/chess.js">','<script src="engine.js"></script><script src="vendor/chess.js">'))
     res = stage/'res/drawable-nodpi'
     res.mkdir(parents=True)
     shutil.copy(root/'icon-512.png',res/'naqla.png')
