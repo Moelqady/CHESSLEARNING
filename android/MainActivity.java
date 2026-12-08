@@ -17,6 +17,7 @@ public class MainActivity extends Activity {
     private WebView board;
 
     private static String mime(String path) {
+        if (path.endsWith(".wasm")) return "application/wasm";
         if (path.endsWith(".js")) return "application/javascript";
         if (path.endsWith(".css")) return "text/css";
         if (path.endsWith(".svg")) return "image/svg+xml";
