@@ -28,7 +28,8 @@ let entry,ply,game,mode='study',selected=null,flipped=false,worker=null,filter='
 let progress={};
 try{progress=JSON.parse(localStorage.getItem('naqla-study'))||{}}catch{}
 function remember(){try{localStorage.setItem('naqla-study',JSON.stringify({id:entry.id,ply}))}catch{}}
-function stop(){if(worker)worker.terminate();worker=null;$('analysis').textContent='';$('analyze').disabled=false}
+let engineTimer=null;
+function stop(){clearTimeout(engineTimer);engineTimer=null;if(worker)worker.terminate();worker=null;$('analysis').textContent='';$('analyze').disabled=false}
 function study(record,index){
  stop();entry=record;ply=Math.max(0,Math.min(index,entry.moves.length));game=new Chess();
  for(const move of entry.moves.slice(0,ply))game.move(move);
@@ -132,17 +133,19 @@ function result(){
  return '';
 }
 function searchEngine(skill,onbest,fen,onerror){
- stop();const engine=new Worker('vendor/stockfish.js');worker=engine;let pv=[],score='',value=null;
+ stop();let engine;let pv=[],score='',value=null;
+ try{engine=new Worker('vendor/stockfish.js')}catch(e){if(onerror)onerror();else $('analysis').textContent='تعذّر تشغيل المحرك.';return}
+ worker=engine;
  function failed(){if(worker!==engine)return;stop();if(onerror){onerror();return}$('status').textContent='تعذّر تشغيل المحرك. أعد فتح التطبيق من رابط HTTPS أو خادم محلي.'}
- engine.onerror=failed;
+ engine.onerror=failed;engine.onmessageerror=failed;engineTimer=setTimeout(failed,15000);
  engine.onmessage=e=>{
   if(worker!==engine)return;
   const msg=String(e.data);
   if(msg==='uciok'){engine.postMessage('setoption name Skill Level value '+skill);engine.postMessage('isready')}
-  if(msg==='readyok'){const seq=game.history({verbose:true}).map(m=>m.from+m.to+(m.promotion||'')).join(' ');
+  if(msg==='readyok'){clearTimeout(engineTimer);engineTimer=setTimeout(failed,15000);const seq=game.history({verbose:true}).map(m=>m.from+m.to+(m.promotion||'')).join(' ');
    engine.postMessage(fen?'position fen '+fen:'position startpos'+(seq?' moves '+seq:''));engine.postMessage(fen && skill===20?'go depth 9':'go movetime '+(200+skill*65));}
   if(msg.startsWith('info ')&&msg.includes(' pv ')){pv=msg.split(' pv ')[1].trim().split(/\s+/);const m=msg.match(/score (cp|mate) (-?\d+)/);if(m)value=m[1]==='cp'?+m[2]:Math.sign(+m[2])*(100000-Math.abs(+m[2]));if(m)score=m[1]==='mate'?'مات خلال '+Math.abs(+m[2])+' لصالح '+((+m[2]>0)===(game.turn()==='w')?'الأبيض':'الأسود'):'تقييم الأبيض '+((game.turn()==='w'?1:-1)*Number(m[2])/100).toFixed(2);}
-  if(msg.startsWith('bestmove ')){engine.terminate();worker=null;onbest(msg.split(' ')[1],pv,score,value)}
+  if(msg.startsWith('bestmove ')){clearTimeout(engineTimer);engineTimer=null;engine.terminate();worker=null;onbest(msg.split(' ')[1],pv,score,value)}
  };engine.postMessage('uci');
 }
 const uciMove=s=>({from:s.slice(0,2),to:s.slice(2,4),promotion:s[4]});
@@ -152,7 +155,7 @@ function opponent(){
  $('status').textContent='الكمبيوتر يفكّر…';searchEngine(Number($('level').value),(best)=>{
   if(!game.move(uciMove(best))){$('status').textContent='تعذّرت قراءة نقلة المحرك.';return}
   render();$('status').textContent=result()||'دورك الآن.';
- });
+ },null,()=>{if(mode!=='match')return;const moves=game.moves({verbose:true});if(!moves.length)return;const values={p:100,n:320,b:330,r:500,q:900,k:0};const skill=Number($('level').value);const ranked=moves.map(m=>{game.move(m.san);let score=game.in_checkmate()?100000:(values[m.captured]||0)+(m.promotion?values[m.promotion]-100:0);if(!game.in_checkmate())score-=Math.max(0,...game.moves({verbose:true}).map(x=>values[x.captured]||0))*(skill/20);game.undo();return {m,score:score+Math.random()*(21-skill)*12}}).sort((a,b)=>b.score-a.score);game.move(ranked[0].m.san);render();$('status').textContent=result()||'دورك الآن — المحرك الاحتياطي يعمل.';});
 }
 function playMove(move){
  if(mode==='training'){trainMove(move);return}
