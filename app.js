@@ -80,6 +80,7 @@ function branchOptions(){
 function button(text,fn){const b=document.createElement('button');b.textContent=text;b.onclick=fn;return b}
 function board(){
  const root=$('board');root.replaceChildren();
+ const width=root.clientWidth; if(width)root.style.height=width+'px';
  const hist=game.history({verbose:true}),last=hist.at(-1);
  const legal=selected?game.moves({square:selected,verbose:true}).map(m=>m.to):[];
  const files=flipped?'hgfedcba':'abcdefgh', ranks=flipped?'12345678':'87654321';
@@ -87,6 +88,7 @@ function board(){
   const sq=file+rank,p=game.get(sq),b=button('',()=>tap(sq));
   b.dataset.square=sq;b.setAttribute('aria-label',sq+' '+(p?(p.color==='w'?'أبيض ':'أسود ')+pieces[p.type]:'فارغ'));
   b.classList.toggle('dark',(file.charCodeAt(0)-97+Number(rank))%2===1);
+  b.style.left=(files.indexOf(file)*12.5)+'%';b.style.top=(ranks.indexOf(rank)*12.5)+'%';
   b.classList.toggle('last',!!last&&[last.from,last.to].includes(sq));b.classList.toggle('sel',selected===sq);
   if(p){const img=new Image();img.src='pieces/'+p.color+p.type.toUpperCase()+'.svg';img.alt='';b.append(img)}
   if(legal.includes(sq))b.append(document.createElement('i'));
@@ -98,7 +100,7 @@ function board(){
 }
 function render(){
  const training=mode==='training';
- document.body.classList.toggle('guided',training);$('prev').hidden=$('next').hidden=training;
+ document.body.classList.toggle('guided',training);document.body.classList.toggle('playing',mode==='match');$('prev').hidden=$('next').hidden=training;
  $('trainingPanel').hidden=!training;
  for(const panel of document.querySelectorAll('aside > :not(#trainingPanel)'))panel.hidden=training;
  if(training){drawTraining();return}
@@ -187,7 +189,7 @@ $('analyze').onclick=()=>{
  });$('analyze').disabled=true;$('analysis').textContent='يحلّل Stockfish الوضع…';
 };
 let returnPly=0;
-$('match').onclick=()=>{stop();returnPly=ply;mode='match';flipped=$('color').value==='b';render();opponent()};
+$('match').onclick=()=>{stop();returnPly=ply;mode='match';selected=null;flipped=$('color').value==='b';render();$('board').scrollIntoView({block:'center'});opponent()};
 $('quiz').onclick=()=>{stop();returnPly=ply;ply=0;game=new Chess();mode='quiz';flipped=$('color').value==='b';
  if(flipped){game.move(entry.moves[ply++]);if(ply===entry.moves.length){study(entry,returnPly);$('status').textContent='هذا الخط ينتهي قبل نقلة الأسود. اختر تفريعة أطول أو تدرب بالأبيض.';return}}
  render();$('status').textContent='أعد بناء التفريعة من البداية.'};
@@ -204,3 +206,5 @@ $('query').oninput=()=>{limit=35;list()};$('more').onclick=()=>{limit+=35;list()
 $('browse').onclick=$('library').onclick=()=>{list();$('catalog').showModal()};$('close').onclick=()=>$('catalog').close();$('studio').onclick=()=>window.scrollTo({top:0,behavior:'smooth'});
 study(lines[progress.id]||lines.find(r=>r.name==='Italian Game'),Number.isInteger(progress.ply)?progress.ply:5);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+
+window.addEventListener('resize',()=>{const b=$('board');if(b.clientWidth)b.style.height=b.clientWidth+'px'});
