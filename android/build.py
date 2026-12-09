@@ -33,9 +33,9 @@ with tempfile.TemporaryDirectory() as tmp:
         shutil.copy(root/'vendor'/name, web/'vendor'/name)
     app = (web/'app.js').read_text()
     (web/'app.js').write_text('\n'.join(line for line in app.splitlines() if "navigator.serviceWorker.register(" not in line))
-    res = stage/'res/drawable-nodpi'
+    res = stage/'res/drawable'
     res.mkdir(parents=True)
-    shutil.copy(root/'icon-512.png',res/'naqla.png')
+    shutil.copy(root/'android/naqla.xml',res/'naqla.xml')
     classes = stage/'classes'
     classes.mkdir()
     run('java','-m','jdk.compiler/com.sun.tools.javac.Main','-source','8','-target','8','-bootclasspath',str(tools/'core-lambda-stubs.jar')+os.pathsep+platform,'-d',classes,root/'android/MainActivity.java')
