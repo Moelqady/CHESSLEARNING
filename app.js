@@ -99,6 +99,7 @@ function board(){
  }
 }
 function render(){
+ const playing=mode==='match';for(const id of ['matchStatus','matchMoves','matchActions'])$(id).hidden=!playing;
  const training=mode==='training';
  document.body.classList.toggle('guided',training);document.body.classList.toggle('playing',mode==='match');$('prev').hidden=$('next').hidden=training;
  $('trainingPanel').hidden=!training;
@@ -106,7 +107,7 @@ function render(){
  if(training){drawTraining();return}
 
  board();const h=game.history({verbose:true}),last=h.at(-1),studyMode=mode==='study';
- $('eco').textContent='دليل الافتتاحيات  /  '+entry.eco;$('opening').textContent=entry.title;
+ $('eco').textContent=playing?'مباراة مستقلة ضد الكمبيوتر':'دليل الافتتاحيات  /  '+entry.eco;$('opening').textContent=playing?'أنت ضد الكمبيوتر':entry.title;if(playing)$('matchMoves').textContent=h.map((m,i)=>(i%2===0?(i/2+1)+'. ':'')+m.san).join(' ');
  $('lesson').textContent=mode==='quiz'?'ما النقلة التالية؟':last?'فكرة النقلة '+last.san:'الوضع الابتدائي';
  $('explain').textContent=mode==='quiz'?'المس القطعة ثم مربع الوصول لتلعب النقلة التي درستها.':explain(last);
  const plan=plans[entry.name.split(':')[0]];
@@ -189,12 +190,16 @@ $('analyze').onclick=()=>{
  });$('analyze').disabled=true;$('analysis').textContent='يحلّل Stockfish الوضع…';
 };
 let returnPly=0;
-$('match').onclick=()=>{stop();returnPly=ply;mode='match';selected=null;flipped=$('color').value==='b';render();$('board').scrollIntoView({block:'center'});opponent()};
+function startFreeMatch(){stop();if(mode==='study')returnPly=ply;game=new Chess();mode='match';selected=null;flipped=$('color').value==='b';render();$('board').scrollIntoView({block:'center'});opponent()}
+function setupMatch(){ $('matchColor').value=$('color').value;$('matchLevel').value=$('level').value;$('matchSetup').showModal() }
+$('freePlay').onclick=setupMatch;$('restartMatch').onclick=setupMatch;$('closeMatchSetup').onclick=()=>$('matchSetup').close();$('exitMatch').onclick=()=>study(entry,returnPly);$('startMatch').onclick=()=>{$('color').value=$('matchColor').value;$('level').value=$('matchLevel').value;$('matchSetup').close();startFreeMatch()};
+new MutationObserver(()=>{$('matchStatus').textContent=$('status').textContent}).observe($('status'),{childList:true,subtree:true,characterData:true});
+$('match').onclick=startFreeMatch;
 $('quiz').onclick=()=>{stop();returnPly=ply;ply=0;game=new Chess();mode='quiz';flipped=$('color').value==='b';
  if(flipped){game.move(entry.moves[ply++]);if(ply===entry.moves.length){study(entry,returnPly);$('status').textContent='هذا الخط ينتهي قبل نقلة الأسود. اختر تفريعة أطول أو تدرب بالأبيض.';return}}
  render();$('status').textContent='أعد بناء التفريعة من البداية.'};
 $('back').onclick=()=>study(entry,returnPly);$('prev').onclick=()=>study(entry,ply-1);$('next').onclick=()=>study(entry,ply+1);$('flip').onclick=()=>{flipped=!flipped;board()};
-for(let n=0;n<=20;n++){const o=new Option(ar(n)+' · '+(n<4?'مبتدئ':n<10?'متوسط':n<17?'متقدم':'خبير'),n);$('level').add(o)}$('level').value=8;
+for(let n=0;n<=20;n++){const o=new Option(ar(n)+' · '+(n<4?'مبتدئ':n<10?'متوسط':n<17?'متقدم':'خبير'),n);$('level').add(o)}$('level').value=8;for(const opt of $('level').options)$('matchLevel').add(new Option(opt.text,opt.value));
 function list(){
  const q=$('query').value.trim().toLowerCase();const found=lines.filter(r=>(!filter||r.eco.startsWith(filter))&&(r.eco+' '+r.name+' '+r.title+' '+r.pgn).toLowerCase().includes(q));
  $('results').textContent=ar(found.length)+' افتتاحية وتفريعة';$('items').replaceChildren();
@@ -203,7 +208,7 @@ function list(){
 }
 for(const f of ['','A','B','C','D','E']){const b=button(f||'الكل',()=>{filter=f;limit=35;for(const x of $('filters').children)x.classList.remove('chosen');b.classList.add('chosen');list()});if(!f)b.className='chosen';$('filters').append(b)}
 $('query').oninput=()=>{limit=35;list()};$('more').onclick=()=>{limit+=35;list()};
-$('browse').onclick=$('library').onclick=()=>{list();$('catalog').showModal()};$('close').onclick=()=>$('catalog').close();$('studio').onclick=()=>window.scrollTo({top:0,behavior:'smooth'});
+$('browse').onclick=$('library').onclick=()=>{list();$('catalog').showModal()};$('close').onclick=()=>$('catalog').close();$('studio').onclick=()=>{if(mode!=='study')study(entry,returnPly);window.scrollTo({top:0,behavior:'smooth'})};
 study(lines[progress.id]||lines.find(r=>r.name==='Italian Game'),Number.isInteger(progress.ply)?progress.ply:5);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 
