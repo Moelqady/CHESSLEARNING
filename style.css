@@ -9,3 +9,5 @@ details{margin-top:9px;font-size:14px}summary{color:#e9d296;cursor:pointer}detai
 #board b{line-height:1}
 
 #board{position:relative;display:block;touch-action:manipulation}#board button{position:absolute;width:12.5%;height:12.5%;min-width:0;min-height:0;aspect-ratio:auto;display:flex;align-items:center;justify-content:center;touch-action:manipulation}#board button.last{background:#d8d99a}#board button.dark.last{background:#a1b65e}#board button:hover{filter:none}#board button i{pointer-events:none}body.playing .controls{display:none}body.playing .coach{display:none}body.playing .title{display:none}body.playing .layout{margin-top:12px}body.playing #status{font-weight:bold;font-size:16px}
+
+body.playing aside{display:none}body.playing .layout{grid-template-columns:minmax(0,560px);justify-content:center}#matchStatus{padding:10px 0;font-weight:700}#matchMoves{font:14px monospace;max-height:80px;overflow:auto;margin-bottom:12px}#matchActions{margin-top:8px}.bar nav{flex-wrap:wrap}@media(max-width:760px){.bar nav button{font-size:12px;padding-inline:5px}.brand{font-size:22px;gap:4px}.brand span{font-size:28px}}
