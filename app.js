@@ -62,7 +62,7 @@ function explain(move,position=game){
  if(center.includes(move.to))parts.push('تحتل القطعة مربعًا مركزيًا.');
  const targets=center.filter(sq=>attacks(piece,move.to,sq,position));
  if(targets.length)parts.push('تراقب القطعة الآن '+targets.join(' و')+' في الوسط.');
- const threats=position.SQUARES.map(square=>({square,...position.get(square)})).filter(p=>p.type&&p&&p.color!==piece.color&&p.type!=='p'&&attacks(piece,move.to,p.square,position));
+ const threats='abcdefgh'.split('').flatMap(f=>[1,2,3,4,5,6,7,8].map(n=>f+n)).map(square=>({square,...position.get(square)})).filter(p=>p.type&&p&&p.color!==piece.color&&p.type!=='p'&&attacks(piece,move.to,p.square,position));
  if(threats.length)parts.push('تهاجم مباشرةً '+threats.map(p=>pieces[p.type]+' على '+p.square).join(' و')+'.');
  if(position.in_check())parts.push('الملك تحت الكش، ويجب أن تعالج النقلة التالية التهديد.');
  return parts.join(' ');
@@ -140,10 +140,10 @@ function searchEngine(skill,onbest,fen,onerror){
  engine.onerror=failed;engine.onmessageerror=failed;engineTimer=setTimeout(failed,15000);
  engine.onmessage=e=>{
   if(worker!==engine)return;
-  const msg=String(e.data);
+  const msg=String(e.data).trim();
   if(msg==='uciok'){engine.postMessage('setoption name Skill Level value '+skill);engine.postMessage('isready')}
   if(msg==='readyok'){clearTimeout(engineTimer);engineTimer=setTimeout(failed,15000);const seq=game.history({verbose:true}).map(m=>m.from+m.to+(m.promotion||'')).join(' ');
-   engine.postMessage(fen?'position fen '+fen:'position startpos'+(seq?' moves '+seq:''));engine.postMessage(fen && skill===20?'go depth 9':'go movetime '+(200+skill*65));}
+   engine.postMessage('position fen '+(fen||game.fen()));engine.postMessage(fen && skill===20?'go depth 9':'go movetime '+(200+skill*65));}
   if(msg.startsWith('info ')&&msg.includes(' pv ')){pv=msg.split(' pv ')[1].trim().split(/\s+/);const m=msg.match(/score (cp|mate) (-?\d+)/);if(m)value=m[1]==='cp'?+m[2]:Math.sign(+m[2])*(100000-Math.abs(+m[2]));if(m)score=m[1]==='mate'?'مات خلال '+Math.abs(+m[2])+' لصالح '+((+m[2]>0)===(game.turn()==='w')?'الأبيض':'الأسود'):'تقييم الأبيض '+((game.turn()==='w'?1:-1)*Number(m[2])/100).toFixed(2);}
   if(msg.startsWith('bestmove ')){clearTimeout(engineTimer);engineTimer=null;engine.terminate();worker=null;onbest(msg.split(' ')[1],pv,score,value)}
  };engine.postMessage('uci');
@@ -153,9 +153,10 @@ function opponent(){
  const end=result();if(end){$('status').textContent=end;return}
  if(game.turn()===$('color').value){$('status').textContent='دورك الآن.';return}
  $('status').textContent='الكمبيوتر يفكّر…';searchEngine(Number($('level').value),(best)=>{
-  if(!game.move(uciMove(best))){$('status').textContent='تعذّرت قراءة نقلة المحرك.';return}
+  if(!game.move(uciMove(best))){fallback();return}
   render();$('status').textContent=result()||'دورك الآن.';
- },null,()=>{if(mode!=='match')return;const moves=game.moves({verbose:true});if(!moves.length)return;const values={p:100,n:320,b:330,r:500,q:900,k:0};const skill=Number($('level').value);const ranked=moves.map(m=>{game.move(m.san);let score=game.in_checkmate()?100000:(values[m.captured]||0)+(m.promotion?values[m.promotion]-100:0);if(!game.in_checkmate())score-=Math.max(0,...game.moves({verbose:true}).map(x=>values[x.captured]||0))*(skill/20);game.undo();return {m,score:score+Math.random()*(21-skill)*12}}).sort((a,b)=>b.score-a.score);game.move(ranked[0].m.san);render();$('status').textContent=result()||'دورك الآن — المحرك الاحتياطي يعمل.';});
+ },null,fallback);
+ function fallback(){if(mode!=='match')return;const moves=game.moves({verbose:true});if(!moves.length)return;const values={p:100,n:320,b:330,r:500,q:900,k:0};const skill=Number($('level').value);const ranked=moves.map(m=>{game.move(m.san);let score=game.in_checkmate()?100000:(values[m.captured]||0)+(m.promotion?values[m.promotion]-100:0);if(!game.in_checkmate())score-=Math.max(0,...game.moves({verbose:true}).map(x=>values[x.captured]||0))*(skill/20);game.undo();return {m,score:score+Math.random()*(21-skill)*12}}).sort((a,b)=>b.score-a.score);game.move(ranked[0].m.san);selected=null;render();$('status').textContent=result()||'دورك الآن — المحرك الاحتياطي يعمل.'; }
 }
 function playMove(move){
  if(mode==='training'){trainMove(move);return}
@@ -166,7 +167,7 @@ function playMove(move){
   game.move(entry.moves[ply++]);if(ply===entry.moves.length){study(entry,ply);$('status').textContent='أحسنت! أكملت التفريعة.';return}
   $('status').textContent='صحيح. لُعب رد الخصم، ودورك من جديد.';
  }
- render();if(mode==='match')opponent();
+ if(mode==='match'){try{render()}finally{opponent()}}else render();
 }
 function tap(sq){
  if(mode==='training'&&!canTrainMove())return;
