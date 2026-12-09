@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['android/**', '*.js', '*.css', '*.html', 'vendor/**', '.github/workflows/android.yml']
+    paths: ['android/**', '*.js', '*.css', '*.html', 'vendor/**', 'tests/**', '.github/workflows/android.yml']
 permissions:
   contents: read
 jobs:
@@ -20,6 +20,12 @@ jobs:
           node --check app.js
           node --check training.js
           python3 -m py_compile android/build.py
+      - name: Browser regression tests
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          python3 -m http.server 8000 &
+          node tests/smoke.cjs
       - uses: android-actions/setup-android@v3
         with:
           packages: ''
