@@ -91,7 +91,8 @@ function board(){
   b.style.left=(files.indexOf(file)*12.5)+'%';b.style.top=(ranks.indexOf(rank)*12.5)+'%';
   b.classList.toggle('last',!!last&&[last.from,last.to].includes(sq));b.classList.toggle('sel',selected===sq);
   if(p){const img=new Image();img.src='pieces/'+p.color+p.type.toUpperCase()+'.svg';img.alt='';b.append(img)}
-  if(legal.includes(sq))b.append(document.createElement('i'));
+  if(legal.includes(sq)){const dot=document.createElement('i');if(p)dot.className='capture';b.append(dot)}
+  if(p&&p.type==='k'&&p.color===game.turn()&&game.in_check())b.classList.add('check');
   for(const [show,label,cls] of [[file===files[0],rank,'rank'],[rank===ranks[7],file,'file']]){
    if(show){const t=document.createElement('b');t.className=cls;t.textContent=label;b.append(t)}
   }
@@ -99,7 +100,7 @@ function board(){
  }
 }
 function render(){
- const playing=mode==='match';for(const id of ['matchStatus','matchMoves','matchActions'])$(id).hidden=!playing;
+ const playing=mode==='match';$('undoMatch').disabled=!playing||!game.history({verbose:true}).some(m=>m.color===$('color').value);for(const id of ['matchStatus','matchMoves','matchActions'])$(id).hidden=!playing;
  const training=mode==='training';
  document.body.classList.toggle('guided',training);document.body.classList.toggle('playing',mode==='match');$('prev').hidden=$('next').hidden=training;
  $('trainingPanel').hidden=!training;
@@ -192,6 +193,7 @@ $('analyze').onclick=()=>{
 let returnPly=0;
 function startFreeMatch(){stop();if(mode==='study')returnPly=ply;game=new Chess();mode='match';selected=null;flipped=$('color').value==='b';render();$('board').scrollIntoView({block:'center'});opponent()}
 function setupMatch(){ $('matchColor').value=$('color').value;$('matchLevel').value=$('level').value;$('matchSetup').showModal() }
+$('undoMatch').onclick=()=>{if(mode!=='match'||!game.history({verbose:true}).some(m=>m.color===$('color').value))return;stop();let m;do{m=game.undo()}while(m&&m.color!==$('color').value);selected=null;render();opponent()};
 $('freePlay').onclick=setupMatch;$('restartMatch').onclick=setupMatch;$('closeMatchSetup').onclick=()=>$('matchSetup').close();$('exitMatch').onclick=()=>study(entry,returnPly);$('startMatch').onclick=()=>{$('color').value=$('matchColor').value;$('level').value=$('matchLevel').value;$('matchSetup').close();startFreeMatch()};
 new MutationObserver(()=>{$('matchStatus').textContent=$('status').textContent}).observe($('status'),{childList:true,subtree:true,characterData:true});
 $('match').onclick=startFreeMatch;
